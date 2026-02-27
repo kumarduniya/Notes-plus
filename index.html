@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Notes Maker (English Overlap Fix)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+/* --- RESET --- */
+* { box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', 'Noto Sans Devanagari', sans-serif;
+    background: #222;
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* --- CONTROLS --- */
+.controls {
+    width: 340px;
+    background: #1e1e1e;
+    color: #eee;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    border-right: 1px solid #444;
+    z-index: 10;
+}
+
+h2 { margin: 0; font-size: 18px; color: #4CAF50; text-align: center; }
+h3 { margin: 10px 0 5px 0; font-size: 14px; color: #FF9800; border-bottom: 1px solid #444; padding-bottom: 2px; }
+label { font-size: 12px; color: #bbb; display: block; margin-bottom: 4px; }
+
+input, textarea, select {
+    width: 100%; padding: 8px; background: #333; border: 1px solid #555;
+    color: white; border-radius: 4px; font-size: 13px;
+}
+textarea { height: 100px; resize: vertical; }
+
+.row { display: flex; gap: 10px; align-items: center; }
+input[type="color"] { height: 30px; border: none; padding: 0; cursor: pointer; width: 100%; }
+input[type="checkbox"] { width: auto; margin-right: 5px; }
+
+button {
+    padding: 12px; background: #2196F3; color: white; border: none; cursor: pointer;
+    font-weight: bold; margin-top: 5px; border-radius: 4px; font-size: 14px;
+}
+button.dl-btn { background: #E91E63; }
+button.html-btn { background: #FF9800; }
+button:hover { opacity: 0.9; }
+
+/* --- PREVIEW AREA --- */
+.preview-area {
+    flex: 1;
+    background: #555;
+    padding: 20px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* --- PDF PAGE --- */
+.pdf-page {
+    background: white;
+    color: black;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    margin-bottom: 30px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    overflow: hidden;
+    flex-shrink: 0;
+    page-break-after: always;
+}
+
+/* Page Sizes */
+.size-a4 { width: 210mm; height: 297mm; }
+.size-letter { width: 215.9mm; height: 279.4mm; }
+
+.watermark {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    font-size: 80px; font-weight: 900;
+    color: rgba(0,0,0,0.04); pointer-events: none; white-space: nowrap; z-index: 0;
+}
+
+.page-header {
+    text-align: center; 
+    font-weight: 800; 
+    width: 100%;
+    padding: 5px 0;
+    border-bottom: 2px solid #000;
+    flex-shrink: 0; 
+    background: #fff;
+    z-index: 2;
+}
+
+/* --- CONTENT BODY --- */
+.content-body {
+    display: flex;
+    width: 100%;
+    flex-grow: 1; 
+    height: 100%; 
+    border: 2px solid #000; 
+    border-top: none; 
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+}
+
+.col-left, .col-right {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+}
+.col-left { border-right: 2px solid #000; }
+
+.qa-strip {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start; 
+    padding: 4px 8px; 
+    border-bottom: 1px solid #999;
+    height: auto; 
+    flex-shrink: 0; 
+}
+
+/* --- TEXT STYLING --- */
+.q-text { 
+    font-weight: bold; 
+    margin-bottom: 3px; 
+    text-align: left; /* Left alignment fixes header overlaps */
+    line-height: 1.4; 
+}
+
+.a-text { 
+    line-height: 1.55; 
+    text-align: justify; 
+    text-align-last: left; 
+    word-spacing: 0px;
+}
+
+.spacer { flex: 1; }
+
+/* Printing Mode */
+body.printing .controls { display: none !important; }
+body.printing .preview-area { 
+    padding: 0; background: white; align-items: flex-start; 
+    overflow: visible; height: auto; 
+}
+body.printing .pdf-page { margin: 0; box-shadow: none; border: none; }
+body.printing { height: auto; overflow: visible; }
+
+</style>
+</head>
+<body>
+
+<div class="controls" id="controlsPanel">
+    <h2>Notes Maker Pro</h2>
+    
+    <label>Page Size:</label>
+    <select id="pageSizeInput" onchange="generatePreview()">
+        <option value="a4">A4 (210 x 297 mm)</option>
+        <option value="letter">Letter (8.5 x 11 in)</option>
+    </select>
+
+    <label>Topic Header:</label>
+    <input type="text" id="topicInput" placeholder="Ex: Constitution Notes">
+
+    <label>Paste Data (Use &lt;u&gt;text&lt;/u&gt; for highlight):</label>
+    <textarea id="inputText" placeholder="Q1: ...&#10;Ans: ..."></textarea>
+
+    <div class="row">
+        <div style="flex:1">
+            <label>Q Color:</label>
+            <input type="color" id="qColor" value="#000000">
+        </div>
+        <div style="flex:1">
+            <label>Ans Color:</label>
+            <input type="color" id="aColor" value="#333333">
+        </div>
+    </div>
+    
+    <div class="row" style="margin-top:5px">
+        <label><input type="checkbox" id="boldQ" checked> Bold Q</label>
+        <label><input type="checkbox" id="boldA"> Bold A</label>
+    </div>
+
+    <h3>Highlight Settings (&lt;u&gt;)</h3>
+    <div class="row">
+        <div style="flex:1">
+            <label>Text Color:</label>
+            <input type="color" id="hlTextColor" value="#D32F2F"> 
+        </div>
+        <div style="flex:1">
+            <label>BG Color:</label>
+            <input type="color" id="hlBgColor" value="#FFF176"> 
+        </div>
+    </div>
+    <div class="row" style="margin-top:5px; flex-wrap:wrap;">
+        <label><input type="checkbox" id="hlBold" checked> Bold</label>
+        <label><input type="checkbox" id="hlUnderline" checked> Underline</label>
+    </div>
+
+    <h3>Smart Auto-Box</h3>
+    <div class="row">
+        <div style="flex:1">
+            <label>Border Color:</label>
+            <input type="color" id="numBorderColor" value="#555555"> 
+        </div>
+        <div style="flex:1">
+            <label>BG Color:</label>
+            <input type="color" id="numBgColor" value="#E3F2FD"> 
+        </div>
+    </div>
+    <div class="row" style="margin-top:5px;">
+        <label><input type="checkbox" id="enableNumBox" checked> Enable Auto-Box</label>
+    </div>
+
+    <h3 style="margin-top:15px; border:none; color:#bbb;">General Settings</h3>
+    <label>Main Font Size: <span id="fsVal">11</span>px</label>
+    <input type="range" id="fontScale" min="8" max="18" step="0.5" value="11" oninput="generatePreview()">
+
+    <label>Watermark:</label>
+    <input type="text" id="wmText" value="Notes">
+
+    <button onclick="generatePreview()">1. Generate Layout</button>
+    <button class="dl-btn" onclick="downloadPDF()">2. Download PDF (Direct)</button>
+    <button class="html-btn" onclick="downloadHTML()">3. Download HTML (Save Layout)</button>
+</div>
+
+<div class="preview-area" id="previewContainer">
+    <div style="color:#ddd; margin-top:50px;">Click 'Generate Layout'</div>
+</div>
+
+<script>
+
+function parseText(text) {
+    let lines = text.split("\n").filter(l => l.trim() !== "");
+    let list = [];
+    let cQ = "", cA = "";
+
+    lines.forEach(line => {
+        line = line.trim();
+        if (line.match(/^(Q|Question|प्रश्न|[\d]+\.)/i)) {
+            if (cQ) list.push({q: cQ, a: cA});
+            cQ = line; cA = "";
+        } else if (line.match(/^(Ans|Answer|उत्तर|=>)/i)) {
+            cA = line;
+        } else {
+            if (cA) cA += " " + line;
+            else if (cQ) cQ += " " + line;
+        }
+    });
+    if (cQ) list.push({q: cQ, a: cA});
+    return list;
+}
+
+function createPageStructure(sizeClass, topic, wmText, fontSize) {
+    let p = document.createElement("div");
+    p.className = `pdf-page ${sizeClass}`;
+    p.innerHTML = `<div class="watermark">${wmText}</div>`;
+    
+    if(topic) {
+        p.innerHTML += `<div class="page-header" style="font-size:${parseFloat(fontSize)+4}px">${topic}</div>`;
+    }
+
+    let body = document.createElement("div");
+    body.className = "content-body";
+    body.style.fontSize = fontSize + "px";
+
+    let left = document.createElement("div");
+    left.className = "col-left";
+    let right = document.createElement("div");
+    right.className = "col-right";
+
+    body.appendChild(left);
+    body.appendChild(right);
+    p.appendChild(body);
+
+    return { page: p, body: body, left: left, right: right };
+}
+
+// --- ULTIMATE SAFE PROCESSOR ---
+function processTextSafe(text, hlStyle, numStyle, enableNum) {
+    
+    // 1. Protect Highlights
+    let processed = text.replace(/<u>(.*?)<\/u>/gi, (match, content) => {
+        return `___HL_START___${content}___HL_END___`;
+    });
+
+    if (!enableNum) {
+        return processed
+            .replace(/___HL_START___/g, `<span style="${hlStyle}">`)
+            .replace(/___HL_END___/g, `</span>`);
+    }
+
+    // 2. Protect HTML Tags (Split by tags)
+    let parts = processed.split(/(<[^>]*>|___HL_START___|___HL_END___)/g);
+
+    // REGEX SET:
+    // A. Brackets with Digits (The "Boxed" Ones)
+    const bracketNumRegex = /(\([^)]*\d+[^)]*\))/g;
+    
+    // B. Brackets WITHOUT Digits (Pure English) - The "Safe Zone" Fix
+    // This finds (...) with only text, no numbers.
+    const bracketTextRegex = /(\([^)\d]+\))/g;
+
+    // C. Standard Word+Num Logic
+    const standardRegex = /((?:[^\s\d<>]+\s+)?\b\d+(?:\.\d+)?\b(?:\s+[^\s\d<>]+)?)/g;
+
+    for (let i = 0; i < parts.length; i++) {
+        let part = parts[i];
+
+        if (part.startsWith("<") || part === "___HL_START___" || part === "___HL_END___") {
+            continue;
+        }
+
+        // --- STEP 1: Handle Brackets with Numbers (BOX THEM) ---
+        part = part.replace(bracketNumRegex, (match) => {
+             return `___BOX_START___${match}___BOX_END___`;
+        });
+
+        // --- STEP 2: Handle Brackets with ONLY Text (SAFE ZONE THEM) ---
+        // This fixes "Limitation Period" overlapping. 
+        // We use a different style: inline-block but NO border/bg (invisible box).
+        part = part.replace(bracketTextRegex, (match) => {
+             return `___SAFE_START___${match}___SAFE_END___`;
+        });
+
+        // --- STEP 3: Handle Standard Numbers (Word Num Word) ---
+        let subParts = part.split(/(___BOX_START___.*?___BOX_END___|___SAFE_START___.*?___SAFE_END___)/g);
+        
+        for(let j=0; j<subParts.length; j++) {
+            // Only process if it's not already protected
+            if(!subParts[j].startsWith("___BOX_START___") && !subParts[j].startsWith("___SAFE_START___")) {
+                subParts[j] = subParts[j].replace(standardRegex, (match) => {
+                    if (/\d/.test(match)) {
+                        return `___BOX_START___${match}___BOX_END___`;
+                    }
+                    return match;
+                });
+            }
+        }
+        part = subParts.join("");
+        parts[i] = part;
+    }
+
+    // 3. Join back
+    processed = parts.join("");
+
+    // 4. Restore All Placeholders
+    processed = processed
+        // Restore Highlights
+        .replace(/___HL_START___/g, `<span style="${hlStyle}">`)
+        .replace(/___HL_END___/g, `</span>`)
+        // Restore Boxes (Numbers)
+        .replace(/___BOX_START___/g, `<span style="${numStyle}">`)
+        .replace(/___BOX_END___/g, `</span>`)
+        // Restore Safe Zones (Text Brackets) - Use inline-block to prevent overlap
+        .replace(/___SAFE_START___/g, `<span style="display:inline-block; white-space:normal;">`)
+        .replace(/___SAFE_END___/g, `</span>`);
+
+    return processed;
+}
+
+function generatePreview() {
+    let rawText = document.getElementById("inputText").value;
+    let topic = document.getElementById("topicInput").value;
+    let qColor = document.getElementById("qColor").value;
+    let aColor = document.getElementById("aColor").value;
+    let fontSize = document.getElementById("fontScale").value;
+    document.getElementById("fsVal").innerText = fontSize;
+    let wmText = document.getElementById("wmText").value;
+    let isBoldQ = document.getElementById("boldQ").checked;
+    let isBoldA = document.getElementById("boldA").checked;
+    let pageSize = document.getElementById("pageSizeInput").value;
+    let sizeClass = (pageSize === 'a4') ? 'size-a4' : 'size-letter';
+
+    // Settings
+    let hlColor = document.getElementById("hlTextColor").value;
+    let hlBg = document.getElementById("hlBgColor").value;
+    let hlBold = document.getElementById("hlBold").checked;
+    let hlUnder = document.getElementById("hlUnderline").checked;
+    
+    let numBorder = document.getElementById("numBorderColor").value;
+    let numBg = document.getElementById("numBgColor").value;
+    let enableNum = document.getElementById("enableNumBox").checked;
+
+    let hlStyle = `color:${hlColor}; background:${hlBg}; font-weight:${hlBold?'bold':'normal'}; border-bottom:${hlUnder?`2px solid ${hlColor}`:'none'}; padding:0 2px; border-radius:2px; display:inline-block;`;
+    
+    // Box Style
+    let numStyle = `border:1px solid ${numBorder}; background:${numBg}; padding:0px 3px; border-radius:4px; display:inline-block; margin: 0 1px; vertical-align: baseline; font-weight: 500; white-space: normal;`;
+
+    let qaList = parseText(rawText);
+    let container = document.getElementById("previewContainer");
+    container.innerHTML = "";
+
+    let currentPg = createPageStructure(sizeClass, topic, wmText, fontSize);
+    container.appendChild(currentPg.page);
+    
+    qaList.forEach(item => {
+        let box = document.createElement("div");
+        box.className = "qa-strip";
+        let qStyle = `color:${qColor}; font-weight:${isBoldQ?'bold':'normal'};`;
+        let aStyle = `color:${aColor}; font-weight:${isBoldA?'bold':'normal'};`;
+        
+        let finalQ = processTextSafe(item.q, hlStyle, numStyle, enableNum);
+        let finalA = item.a ? processTextSafe(item.a, hlStyle, numStyle, enableNum) : "";
+
+        box.innerHTML = `
+            <div class="q-text" style="${qStyle}">${finalQ}</div>
+            <div class="a-text" style="${aStyle}">${finalA}</div>
+        `;
+
+        currentPg.left.appendChild(box);
+        let bodyHeight = currentPg.body.clientHeight;
+        
+        if (currentPg.left.scrollHeight > bodyHeight + 1) {
+            currentPg.left.removeChild(box);
+            currentPg.right.appendChild(box);
+
+            if (currentPg.right.scrollHeight > bodyHeight + 1) {
+                currentPg.right.removeChild(box);
+                currentPg = createPageStructure(sizeClass, topic, wmText, fontSize);
+                container.appendChild(currentPg.page);
+                currentPg.left.appendChild(box);
+            }
+        }
+    });
+
+    let allPages = container.querySelectorAll('.content-body');
+    allPages.forEach(body => {
+        let l = body.querySelector('.col-left');
+        let r = body.querySelector('.col-right');
+        l.appendChild(document.createElement('div')).className = "spacer";
+        r.appendChild(document.createElement('div')).className = "spacer";
+    });
+}
+
+function downloadPDF() {
+    const container = document.getElementById("previewContainer");
+    if(container.innerText.includes("Generate Layout")) { alert("Generate first!"); return; }
+
+    let btn = document.querySelector(".dl-btn");
+    let oldText = btn.innerText;
+    btn.innerText = "Processing...";
+    
+    document.body.classList.add('printing');
+    let pageSize = document.getElementById("pageSizeInput").value;
+
+    const opt = {
+        margin:       0,
+        filename:     'Notes_Final.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
+        jsPDF:        { unit: 'mm', format: pageSize, orientation: 'portrait' }
+    };
+
+    html2pdf().set(opt).from(container).save().then(() => {
+        document.body.classList.remove('printing');
+        btn.innerText = oldText;
+    }).catch(err => {
+        alert("Error: " + err);
+        document.body.classList.remove('printing');
+        btn.innerText = oldText;
+    });
+}
+
+function downloadHTML() {
+    const container = document.getElementById("previewContainer");
+    if(container.innerText.includes("Generate Layout")) { alert("Generate first!"); return; }
+    const css = document.querySelector("style").innerText;
+    const content = container.innerHTML;
+
+    const fullHTML = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>My Notes Export</title>
+    <style>
+        ${css}
+        body { background: #555; padding: 20px; display: flex; flex-direction: column; align-items: center; overflow: auto; height: auto; }
+        .preview-area { display: contents; }
+        @media print {
+            body { background: white; padding: 0; display: block; }
+            .pdf-page { margin: 0; box-shadow: none; page-break-after: always; }
+        }
+    </style>
+</head>
+<body>
+    <div class="preview-area">
+        ${content}
+    </div>
+</body>
+</html>`;
+
+    const blob = new Blob([fullHTML], { type: "text/html" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "My_Notes_Layout.html";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+</script>
+
+</body>
+</html>
+    
+  </body>
+  
+</html>
